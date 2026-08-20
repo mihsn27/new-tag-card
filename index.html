@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aktivasi Kartu Review</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #f4f5f7; }
+    .card { background: #fff; padding: 30px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); width: 90%; max-width: 380px; text-align: center; }
+    h2 { margin-top: 0; color: #1a1a1a; font-size: 20px; }
+    p { color: #666; font-size: 13px; margin-bottom: 20px; line-height: 1.5; }
+    .input-group { text-align: left; margin-bottom: 15px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #444; margin-bottom: 5px; }
+    input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 14px; }
+    button { width: 100%; padding: 12px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; margin-top: 10px; }
+    button:hover { background: #1d4ed8; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<div class="card" id="loadingBox">
+  <h2>Memeriksa Kartu...</h2>
+  <p>Mohon tunggu sebentar.</p>
+</div>
+
+<div class="card hidden" id="formBox">
+  <h2>Aktivasi Kartu</h2>
+  <p>Kode Kartu: <b id="cardDisplayId"></b><br>Masukkan link Google Maps toko Anda.</p>
+  
+  <div class="input-group">
+    <label>Link Google Review / Maps Toko</label>
+    <input type="text" id="targetUrl" placeholder="https://maps.app.goo.gl/..." required />
+  </div>
+
+  <div class="input-group">
+    <label>Buat PIN Keamanan (4 Digit)</label>
+    <input type="password" id="pin" maxlength="4" placeholder="Contoh: 1234" required />
+  </div>
+
+  <button onclick="activateCard()">Aktifkan Kartu</button>
+</div>
+
+<script>
+  // GANTI 2 BARIS DI BAWAH DENGAN DATA DARI SUPABASE ANDA
+  const SUPABASE_URL = "MASUKKAN_PROJECT_URL_SUPABASE";
+  const SUPABASE_KEY = "MASUKKAN_ANON_KEY_SUPABASE";
+  const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  // Mengambil ID dari parameter URL (misal: website.com/?id=C001)
+  const urlParams = new URLSearchParams(window.location.search);
+  const cardId = urlParams.get('id');
+
+  async function checkCard() {
+    if (!cardId) {
+      document.getElementById('loadingBox').innerHTML = "<h2>Error</h2><p>Kode kartu tidak ditemukan pada link.</p>";
+      return;
+    }
+
+    const { data, error } = await client.from('cards').select('*').eq('id', cardId).single();
+
+    if (error || !data) {
+      document.getElementById('loadingBox').innerHTML = "<h2>Kartu Tidak Terdaftar</h2><p>Pastikan kode kartu benar.</p>";
+      return;
+    }
+
+    // Jika sudah aktif, langsung redirect ke link review toko
+    if (data.is_active && data.target_url) {
+      window.location.href = data.target_url;
+    } else {
+      // Jika belum aktif, tampilkan form aktivasi
+      document.getElementById('loadingBox').classList.add('hidden');
+      document.getElementById('formBox').classList.remove('hidden');
+      document.getElementById('cardDisplayId').innerText = cardId;
+    }
+  }
+
+  async function activateCard() {
+    const url = document.getElementById('targetUrl').value.trim();
+    const pin = document.getElementById('pin').value.trim();
+
+    if (!url.startsWith("http")) {
+      alert("Masukkan link yang valid (diawali https://)");
+      return;
+    }
+    if (pin.length !== 4) {
+      alert("PIN harus berupa 4 digit angka");
+      return;
+    }
+
+    const { error } = await client.from('cards').update({
+      target_url: url,
+      is_active: true,
+      pin: pin
+    }).eq('id', cardId);
+
+    if (error) {
+      alert("Gagal mengaktifkan kartu: " + error.message);
+    } else {
+      alert("Kartu berhasil diaktifkan!");
+      window.location.href = url;
+    }
+  }
+
+  checkCard();
+</script>
+</body>
+</html>
